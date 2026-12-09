@@ -388,7 +388,11 @@ doc:p=>({set:d=>wpost({op:"set",p,d},()=>{CACHE[p]=JSON.parse(JSON.stringify(d))
 const sub=(path,key)=>db.collection(path).onSnapshot(s=>{S[key]=s.docs.map(d=>({id:d.id,...d.data()}));if(key==="monthly")S.monthly=dedupeM(S.monthly);sched()});
 function admUI(){const a=$("adm");if(!a)return;a.innerHTML=isAdm?`<span class="pill">主管模式</span> <button id="admout">登出主管</button>`:`<input id="admpw" type="password" placeholder="主管密碼" style="width:120px;padding:5px 8px"> <button id="admin">${admInit?"設定主管密碼":"主管登入"}</button>`;
 const bi=$("admin"),bo=$("admout");if(bo)bo.onclick=()=>{adminKey="";try{localStorage.removeItem("zxAdmKey")}catch(e){}isAdm=false;afterAdm()};
-if(bi)bi.onclick=async()=>{const pw=$("admpw").value;if(!pw)return flash("請輸入主管密碼",1);try{const old=adminKey;adminKey=pw;const j=await post({op:admInit?"init":"auth"});if(j.admin){try{localStorage.setItem("zxAdmKey",pw)}catch(e){}isAdm=true;admInit=false;flash(j.init===undefined&&!old?"已登入主管模式":"已登入主管模式")}else{adminKey=old;flash("主管密碼錯誤",1)}}catch(e){adminKey="";flash(e.code==="too_short"?"密碼至少 6 個字":"登入失敗："+(e.code||e),1)}afterAdm()}}
+if(bi)bi.onclick=async()=>{const pw=$("admpw").value.trim();if(!pw)return flash("請輸入主管密碼",1);bi.disabled=true;bi.textContent="確認中…";flash("確認主管密碼中…");const old=adminKey;adminKey=pw;let ok=false,msg="主管密碼錯誤";
+try{if(admInit){try{const j=await post({op:"init"});ok=!!j.admin}catch(e){if(e.code!=="already_set")throw e;admInit=false}}
+if(!ok){const j=await post({op:"auth"});if(j.init){admInit=true;const k=await post({op:"init"});ok=!!k.admin}else ok=!!j.admin}}
+catch(e){msg=e.code==="too_short"?"密碼至少 6 個字":e.code==="timeout"||e.code==="network"?"連線逾時，請再按一次":"登入失敗："+(e.code||e)}
+if(ok){try{localStorage.setItem("zxAdmKey",pw)}catch(e){}isAdm=true;admInit=false;flash("已登入主管模式")}else{adminKey=old;flash(msg,1)}afterAdm()}}
 let admInit=false;function afterAdm(){$("cut").disabled=!isAdm;$("today").disabled=!isAdm;$("ban").innerHTML=isAdm?"":'<div class="ban">你是回報帳號：可填寫各項回報；負責人、年度標準、資料截止日、修正／查核／結案與刪除僅限主管（請在頁首輸入主管密碼）。</div>';admUI();draw()}
 (async()=>{refreshRoles();draw();
 if(!API||API.indexOf("__")===0){$("ban").innerHTML='<div class="ban bad">尚未設定資料庫網址，畫面僅供檢視，無法填寫。</div>';canW=false;flash("未連線，唯讀",1);draw();return}
