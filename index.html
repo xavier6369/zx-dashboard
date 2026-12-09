@@ -47,6 +47,7 @@ pre{white-space:pre-wrap;word-break:break-word;font:13px/1.7 inherit;margin:0}
 .n2{width:64px}.days{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:4px;margin:6px 0}.dy{display:flex;gap:4px;align-items:center;font-size:12px;background:var(--soft);padding:3px 6px;border-radius:8px}.dy input[type=checkbox]{width:16px;height:16px;padding:0}
 .slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px;margin:6px 0}.slot{display:flex;gap:4px;align-items:center;font-size:12px}.slot b{width:26px;color:var(--muted)}
 .rl{border-top:4px solid var(--blue)}
+.tpg{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}.tpb{border-top:6px solid var(--tc);margin:0}.tpb h2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.tpdot{width:12px;height:12px;border-radius:50%;background:var(--tc);display:inline-block}.tk{border:1px solid var(--line);border-left:4px solid var(--tc);border-radius:10px;padding:8px 10px;margin:6px 0;background:var(--card)}.tkc{opacity:.65}.tkh{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.tkb{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px;align-items:center}.tkb button{padding:4px 9px;font-size:12px}.tkb button.on{background:var(--tc);color:#fff;border-color:var(--tc)}.tkb select{padding:4px 6px;font-size:12px}
 details summary{cursor:pointer;font-weight:600;margin-bottom:8px}
 details.card>summary{cursor:pointer;list-style:none}details.card>summary::-webkit-details-marker{display:none}details.card>summary::before{content:"▸ ";color:var(--muted,#667)}details.card[open]>summary::before{content:"▾ "}details.card[open]>summary{margin-bottom:10px}
 
@@ -72,8 +73,7 @@ details.card>summary h2{font-size:15px}details.card>summary .note{display:block;
 <div class="bar">
 <label>年度　<select id="year"></select></label>
 <label>統計月份　<select id="month"></select></label>
-<label>資料截止日　<input id="cut" type="date" class="e"></label><button id="today">設為今天</button>
-<span class="note">截止日未設定時，以今天計算是否逾期。</span>
+<span class="note" style="font-size:13px">資料截止日：<b id="cutTxt"></b>（依系統日期自動更新）</span><input id="cut" type="hidden"><button id="today" hidden></button>
 </div>
 <div id="ban"></div>
 <div class="tabs" id="tabs"></div>
@@ -130,8 +130,8 @@ const K=[
 const annT=(a,y)=>{const v=S.set&&S.set.ann&&S.set.ann[y]&&S.set.ann[y][a[1]];return typeof v==="number"&&v>0?v:a[2]};
 const ANNUAL=[["就業","成功開發廠商",12],["就業","成功就業人數",24],["就業","成功就業專訪",12],["排課／專案管理","亮點專班產出",2]];
 let OWNERS=[];
-const TABS=[["ov","營運總覽"],["day","昨日回報"],["roles","七大職責填報"],["ex","異常回報"],["yr","年度目標"],["sum","整月總面板"]];
-let tab="ov",db=null,canW=true,S={monthly:[],logs:[],anoms:[],sw:[],set:{}},pend=false;
+const TABS=[["ov","營運總覽"],["day","昨日回報"],["roles","七大職責填報"],["task","任務儀表板"],["ex","異常回報"],["yr","年度目標"],["sum","整月總面板"]];
+let tab="ov",db=null,canW=true,S={monthly:[],logs:[],anoms:[],sw:[],tasks:[],set:{}},pend=false;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad=n=>String(n).padStart(2,"0");
 const todayS=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())};
@@ -139,7 +139,7 @@ function num(s){if(s===""||s==null)return null;s=String(s).replace(/,/g,"").trim
 const pct=s=>{const n=num(s);return n===null?null:(n>1?n/100:n)};
 const pc=v=>v==null?"待補":(v*100).toFixed(0)+"%";
 const dt=s=>{const m=String(s||"").match(/(\d{4})-(\d{1,2})-(\d{1,2})/);return m?new Date(+m[1],+m[2]-1,+m[3]):null};
-let MO=null,dayDate=null,dmgDay=null,fixOpen=null,swF="all",swQ="",swT="all";const M=()=>MO||$("month").value,CUT=()=>S.set.cut||todayS();const withM=(m,f)=>{const p=MO;MO=m;try{return f()}finally{MO=p}};
+let MO=null,dayDate=null,dmgDay=null,fixOpen=null,swF="all",swQ="",swT="all";const M=()=>MO||$("month").value,CUT=()=>todayS();const withM=(m,f)=>{const p=MO;MO=m;try{return f()}finally{MO=p}};
 const fmtD=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());const localD=iso=>fmtD(new Date(iso));const addD=(ds,n)=>{const d=dt(ds);d.setDate(d.getDate()+n);return fmtD(d)};
 const oIdx=o=>Math.max(0,OWNERS.indexOf(o));
 const emp=()=>{const e=(S.set&&S.set.emp)||[];return Array.from({length:7},(_,j)=>String(e[j]||"").trim())};
@@ -233,6 +233,7 @@ return`<div style="display:flex;gap:4px;flex-wrap:wrap">${sh?`<select class="e" 
 const localDT=iso=>{if(!iso)return"";const d=new Date(iso);return fmtD(d)+" "+pad(d.getHours())+":"+pad(d.getMinutes())};
 function dedupeM(arr){const m=new Map(),out=[];arr.forEach(o=>{const k=kb(o.i);if(!k||isShared(k[0])){out.push(o);return}const key=o.m+"|"+o.i,p=m.get(key);if(!p||(o.upd||"")>(p.upd||""))m.set(key,o)});return out.concat([...m.values()])}
 const undoneNote=k=>{const n=EXC.filter(x=>x.i===k[8]&&(x.d||"").startsWith(M())&&isOpen(x)).length;return n?`<div class="note warn">異常待改善 ${n} 筆（填寫後自動連動）</div>`:""};
+const TPC=["#2457a6","#12805a","#b7791f","#8e44ad","#c0392b","#127a8a"];const tpNames=()=>{const t=(S.set&&S.set.tp)||[];return[0,1,2,3,4,5].map(j=>String(t[j]||"").trim()||`第${j+1}位（未設定）`)};let tby="";try{tby=localStorage.getItem("zxTby")||""}catch(e){}
 let EXC=[];const isOpen=x=>!["已結案","已改善"].includes(x.s[0]);
 function ownCard(){return`<div class="card"><h2>負責人設定（手寫儲存）</h2>${OWNERS.length?"":'<div class="ban">目前尚未設定任何負責人，請先在下方填寫並按「儲存負責人」。</div>'}<div class="form">${BASE.filter(b=>b[0]!=="就業").map(([r])=>`<label>${r}<input class="e" style="width:120px" data-ro="${esc(r)}" value="${esc(ownVal(r))}" placeholder="負責人" ${disA()}></label>`).join("")}</div><div class="form"><b style="font-size:13px">就業（團體共同任務，七位）</b>${[0,1,2,3,4,5,6].map(j=>`<label>第${j+1}位<input class="e" style="width:110px" data-re="${j}" value="${esc(emp()[j])}" placeholder="手寫姓名" ${disA()}></label>`).join("")}<button class="sv" data-saveown ${disA()}>儲存負責人</button></div>${isAdm?`<div class="form" style="margin-top:8px"><label>同仁回報密碼（老師與同事登入用，至少 6 個字）<input id="stpw" type="password" class="e" style="width:180px" autocomplete="new-password" placeholder="${staffSet?"已設定，輸入可更換":"尚未設定"}"></label><label>再輸入一次<input id="stpw2" type="password" class="e" style="width:180px" autocomplete="new-password"></label><button class="sv" data-savestaff>${staffSet?"更換回報密碼":"設定回報密碼"}</button></div>`:""}<div class="note">負責人可隨時修改；儲存後各職責標示、承辦人下拉選單、昨日回報等同步更新，已填報的資料不受影響。</div></div>`}
 function fixRow(o,k){const kd=k?kind(k):"",nm=kd==="num"||kd==="score",mo=(o.d||"").slice(0,7);return`<tr><td colspan="9"><div class="form"><label>修正內容<input id="fx-t" class="e" style="width:240px" value="${esc(o.fixTxt||"")}"></label>${kd==="st"?`<label>修正後狀態<select id="fx-s" class="e"><option value="1">已完成</option><option value="0">未完成</option></select></label>`:""}${nm?`<label>修正後本月實績<input id="fx-a" class="e n"></label>`:""}<label>預計完成時間<input type="datetime-local" id="fx-e" class="e" value="${esc(o.due||"")}"></label><button class="sv" data-fixsave="${o.id}">儲存修正並連動七大職責</button><button data-fixcancel>取消</button><button data-goto="roles">前往七大職責填報</button></div><div class="note">${kd==="st"||nm?`儲存後會同步更新「七大職責填報」${mo} 月該項目的實績；達標後此異常自動變成「已改善」。`:"此項目格式較特殊，請另到「七大職責填報」填寫；填寫達標後，此異常會自動變成「已改善」。"}</div></td></tr>`}
@@ -263,6 +264,19 @@ return`<div class="card hero"><div class="ring" style="--p:${p}"><div>${p}%</div
 return`<tr><td><b>${r}</b></td><td>${pp}</td><td>${rp}／${rq}</td><td>${stk(ks)}</td><td class="${od?"bad":"na"}">${od}</td></tr>`}))}</div>`},
 roles(){return ownCard()+`<div class="note"><button class="sv" data-rlall="1">全部展開</button> <button class="sv" data-rlall="0">全部收合</button>　點職責標題可展開／收合</div>`+ROLES.map(([r,p])=>{const ks=K.filter(k=>k[0]===r),js=ks.map(k=>judge(k,actual(k))),ok=js.filter(j=>j.s==="ok").length,bad=js.filter(j=>["bad","od"].includes(j.s)).length;return`<details class="card rl" data-rl="${esc(r)}" ${RLO.has(r)?"open":""}><summary><h2 style="display:inline">${r}　<span class="t">${esc(p)}</span></h2><span class="note" style="margin-left:10px">${ok}／${ks.length} 項達標或完成${bad?`｜<b class="bad">${bad} 項未達或逾期</b>`:""}</span></summary>${r==="就業"?'<div class="note" style="margin:-4px 0 8px">團體共同任務：七位同仁的回報合計達到標準即可，不以個人拆分；請各自以承辦人身分填寫。</div>':""}${tbl(["工作項目","標準","回報期限","本月實績（填寫）","判定","進度"],K.map(k=>[k,k[8]]).filter(x=>x[0][0]===r).map(([k,i])=>{const x=actual(k),j=judge(k,x);
 return`<tr><td>${k[1]}</td><td>${k[2]}</td><td>${dueTxt(k)}</td><td>${inCell(k,i,x,p)}</td><td class="${j.cls}">${j.txt}${undoneNote(k)}</td><td>${j.p!==undefined?bar(j.p):""}</td></tr>`}))}</details>`}).join("")+'<p class="note">依各項期限回報本月實績：有數字標準者填數字；限期完成類選「已完成／未完成」；結訓課程回報填結訓班級與結訓日期；開班人數填班級、新生、總人數並手動選完成狀態；出席率追蹤與電腦設備檢查每週五回報；損壞電腦每日回報；就業項目每月 20 日前回報；即時單簽退率／改善率每月月底前回報；每月之星可一次勾選當月起三個月回報，提早完成後，後兩個月自動完成。同一承辦人重存會覆蓋，就業項目不同承辦人會加總。學生名稱只填姓名，勿填聯絡方式或身分資料；文字版月報不含學生姓名。</p>'},
+task(){const TP=tpNames(),td=todayS(),all=S.tasks.slice().sort((a,b)=>(a.due||"9999").localeCompare(b.due||"9999")||(a.cat||"").localeCompare(b.cat||"")),
+ST={todo:["待辦中","na"],doing:["進行中","warn"],done:["已完成，待主管結案","ok"]},stOf=x=>x.closed?["已結案","ok"]:ST[x.st]||ST.todo,od=x=>!x.closed&&x.st!=="done"&&x.due&&x.due<td,
+cnt=f=>all.filter(f).length,m=(a,b,c="")=>`<div class="card m ${c}"><small>${a}</small><b class="${c}">${b}</b></div>`;
+const card=x=>{const s=stOf(x);return`<div class="tk${x.closed?" tkc":""}"><div class="tkh"><b>${esc(x.t)}</b>${bg(s[0],s[1])}${od(x)?bg("逾期","bad"):""}</div>${x.desc?`<div class="note" style="color:var(--ink)">${esc(x.desc)}</div>`:""}<div class="note">建立：${esc(x.by||"—")}｜${esc((x.cat||"").slice(0,10))}${x.due?`｜期限 ${esc(x.due)}`:""}${x.closed?`｜結案 ${esc(x.closed)}`:""}</div>
+${x.closed?(isAdm?`<div class="tkb"><button data-treopen="${x.id}">取消結案</button> <button data-del="tasks/${x.id}">刪除</button></div>`:""):`<div class="tkb">${["todo","doing","done"].map(k=>`<button class="${x.st===k||(!x.st&&k==="todo")?"on":""}" data-tst="${x.id}:${k}" ${dis()}>${ST[k][0].replace("，待主管結案","")}</button>`).join("")}<select class="e" data-tto="${x.id}" title="改指派" ${dis()}>${TP.map((n,j)=>`<option value="${j}"${+x.to===j?" selected":""}>${esc(n)}</option>`).join("")}</select>${isAdm&&x.st==="done"?`<button class="sv" data-tclose="${x.id}">主管確認結案</button>`:""}${isAdm?` <button data-del="tasks/${x.id}">刪除</button>`:""}</div>`}</div>`};
+const blocks=TP.map((n,j)=>{const ts=all.filter(x=>+x.to===j),open=ts.filter(x=>!x.closed),cl=ts.filter(x=>x.closed);
+return`<div class="card tpb" style="--tc:${TPC[j]}"><h2><span class="tpdot"></span>${esc(n)} <span class="t">進行中 ${open.filter(x=>x.st==="doing").length}｜待辦 ${open.filter(x=>!x.st||x.st==="todo").length}｜待結案 ${open.filter(x=>x.st==="done").length}</span></h2>
+${["todo","doing","done"].map(k=>{const g=open.filter(x=>(x.st||"todo")===k);return g.length?`<h3>${ST[k][0]}（${g.length}）</h3>${g.map(card).join("")}`:""}).join("")||'<div class="empty">目前沒有進行中的任務。</div>'}
+${cl.length?`<details><summary class="note">已結案（${cl.length}）</summary>${cl.map(card).join("")}</details>`:""}</div>`}).join("");
+return`<div class="grid">${m("全部任務",all.length)}${m("待辦中",cnt(x=>!x.closed&&(x.st||"todo")==="todo"),"na")}${m("進行中",cnt(x=>!x.closed&&x.st==="doing"),"warn")}${m("待主管結案",cnt(x=>!x.closed&&x.st==="done"),"ok")}${m("已結案",cnt(x=>x.closed),"ok")}${m("逾期",cnt(od),cnt(od)?"bad":"na")}</div>
+<div class="card"><h2>新增任務</h2><div class="form"><label>任務名稱<input id="tt" class="e" style="width:220px" ${dis()}></label><label>說明（選填）<input id="tdesc" class="e" style="width:240px" ${dis()}></label><label>指派給<select id="tto" class="e" ${dis()}>${TP.map((n,j)=>`<option value="${j}">${esc(n)}</option>`).join("")}</select></label><label>期限（選填）<input type="date" id="tdue" class="e" ${dis()}></label><label>建立者<input id="tby" class="e" style="width:110px" placeholder="你的名字" value="${esc(tby)}" ${dis()}></label><button class="pri" data-tadd ${dis()}>新增任務</button></div><div class="note">所有人都可新增與指派任務、切換「待辦中／進行中／已完成」；標為已完成後，由主管按「主管確認結案」。</div></div>
+${isAdm?`<div class="card"><h2>任務成員設定（主管）</h2><div class="form">${[0,1,2,3,4,5].map(j=>`<label><span style="color:${TPC[j]};font-weight:700">● 第${j+1}位</span><input class="e" style="width:110px" data-tpn="${j}" value="${esc(((S.set&&S.set.tp)||[])[j]||"")}" placeholder="姓名"></label>`).join("")}<button class="sv" data-savetp>儲存成員</button></div><div class="note">每位成員有獨立的顏色區塊；改名不影響已指派的任務。</div></div>`:""}
+<div class="tpg">${blocks}</div>`},
 ex(){const e=exs().sort((a,b)=>(b.d||"").localeCompare(a.d||"")),f=`<div class="card"><h2>新增異常回報</h2><div class="form">
 <label>發現日期<input type="date" id="ad" class="e" value="${todayS()}" ${dis()}></label>
 <label>工作項目<select id="ai" class="e" ${dis()}>${kopts()}</select></label>
@@ -315,7 +329,7 @@ L.push("","四、異常及風險");e.length?e.forEach(x=>L.push(`  - [${x.s[0]}]
 const gap=K.filter(miss);L.push("","五、資料缺口",gap.length?`  尚待回報 ${gap.length} 項：`+gap.map(k=>k[1]).join("、"):"  無","","六、待主管決策","  - 請確認逾期未回報項目之原因與補報期限。","  - 正式績效判定、現金及學員權益事項由權責人員確認。","","七、下月改善計畫","  - 待主管依異常與資料缺口填寫。");return L.join("\n")}
 const RLO=new Set();document.addEventListener("toggle",e=>{const t=e.target;if(t&&t.dataset&&t.dataset.rl!==undefined){t.open?RLO.add(t.dataset.rl):RLO.delete(t.dataset.rl)}},true);
 function rwdTables(){document.querySelectorAll("#view table").forEach(t=>{const hs=[...t.querySelectorAll("thead th")].map(x=>x.textContent.trim());t.classList.add("rt");t.querySelectorAll("tbody>tr").forEach(tr=>{[...tr.children].forEach((td,j)=>{if(!td.hasAttribute("colspan"))td.setAttribute("data-l",hs[j]||"")})})})}
-function draw(){if(!role&&API.indexOf("__")!==0){$("tabs").innerHTML="";$("tabs").style.display="none";$("view").innerHTML=loginCard();document.querySelector(".bar").style.display="none";bindLogin();return}$("tabs").style.display="";document.querySelector(".bar").style.display="";EXC=exs();$("tabs").innerHTML=TABS.map(([k,n])=>`<button class="${k===tab?"on":""}" data-t="${k}">${n}</button>`).join("");$("view").className=tab==="sw"?"swt":"";$("view").innerHTML=V[tab]();pend=false;
+function draw(){if(!role&&API.indexOf("__")!==0){$("tabs").innerHTML="";$("tabs").style.display="none";$("view").innerHTML=loginCard();document.querySelector(".bar").style.display="none";bindLogin();return}$("tabs").style.display="";document.querySelector(".bar").style.display="";if($("cutTxt"))$("cutTxt").textContent=todayS();EXC=exs();$("tabs").innerHTML=TABS.map(([k,n])=>`<button class="${k===tab?"on":""}" data-t="${k}">${n}</button>`).join("");$("view").className=tab==="sw"?"swt":"";$("view").innerHTML=V[tab]();pend=false;
 rwdTables();const cp=$("cp");if(cp)cp.onclick=()=>navigator.clipboard.writeText(report()).then(()=>cp.textContent="已複製").catch(()=>cp.textContent="請手動選取複製")}
 function sched(){const a=document.activeElement;if(a&&$("view").contains(a)&&/INPUT|SELECT/.test(a.tagName)){pend=true;return}draw()}
 document.addEventListener("focusout",()=>{if(pend)setTimeout(()=>{const a=document.activeElement;if(!(a&&$("view").contains(a)&&/INPUT|SELECT/.test(a.tagName)))draw()},150)});
@@ -327,7 +341,7 @@ if(ds){dmgDay=+T.value;const x=S.monthly.find(o=>o.m===M()&&o.i===+ds)||{},v=(x.
 if(T.id==="ddate"){dayDate=T.value||null;draw()}
 const i=T.dataset.own;if(i!==undefined){const x=S.monthly.find(o=>o.id===M()+"_"+i+"_"+T.value)||{};document.querySelector(`[data-in="${i}"]`).value=x.a!=null?x.a:"";document.querySelectorAll(`[data-x^="${i}_"]`).forEach((el,j)=>el.value=(x.x||[])[j]||"")}});
 $("view").addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;const D=b.dataset;
-if(!isAdm&&((D.del!==undefined&&!String(D.del).startsWith("sw/"))||D.fix!==undefined||D.chk!==undefined||D.unchk!==undefined||D.fin!==undefined||D.fixsave!==undefined||D.saveown!==undefined||D.saveann!==undefined))return flash("此操作僅限主管，請登出後用主管密碼登入",1);
+if(!isAdm&&((D.del!==undefined&&!String(D.del).startsWith("sw/"))||D.fix!==undefined||D.chk!==undefined||D.unchk!==undefined||D.fin!==undefined||D.fixsave!==undefined||D.saveown!==undefined||D.saveann!==undefined||D.tclose!==undefined||D.treopen!==undefined||D.savetp!==undefined))return flash("此操作僅限主管，請登出後用主管密碼登入",1);
 if(D.rlall!==undefined){document.querySelectorAll("details[data-rl]").forEach(d=>{d.open=D.rlall==="1"});return}
 if(D.save!==undefined){const i=+D.save,k=kb(i),kd=kind(k),q=s=>document.querySelector(s),sel=q(`[data-own="${i}"]`),sl=sel?+sel.value:0,o=sel?slotName(sl):ownerOf(k[0]);let p={};
 if(kd==="cls"||kd==="cls15"){const c=[0,1,2,3,4,5,6].map(j=>{const n=q(`[data-cn="${i}_${j}"]`).value.trim();return kd==="cls"?{n,d:q(`[data-cd="${i}_${j}"]`).value,s:q(`[data-cs="${i}_${j}"]`).value}:{n,nw:num(q(`[data-cw="${i}_${j}"]`).value),t:num(q(`[data-ct="${i}_${j}"]`).value),s:q(`[data-cs="${i}_${j}"]`).value}});
@@ -342,6 +356,12 @@ const ex=S.monthly.find(x=>x.m===M()&&x.i===i),dd={...(ex&&ex.dd||{})};dmgDay=n;
 await wr(()=>db.doc("monthly/"+M()+"_"+i+"_0").set({m:M(),i,item:k[1],o,sl:0,dd,upd:new Date().toISOString()}))}
 else if(D.dshift!==undefined){const cur=dayDate||addD(CUT(),-1);dayDate=D.dshift==="0"?null:addD(cur,+D.dshift);draw()}
 else if(D.savestaff!==undefined){const v=$("stpw").value.normalize("NFKC").trim(),v2=$("stpw2").value.normalize("NFKC").trim();if(v.length<6)return flash("回報密碼至少 6 個字",1);if(v!==v2)return flash("兩次輸入的回報密碼不一致",1);flash("儲存中…");try{await post({op:"setStaff",staff:v});staffSet=true;flash("回報密碼已設定，請通知同仁");draw()}catch(e){flash(e.code==="same_as_admin"?"回報密碼不可與主管密碼相同":"設定失敗："+(e.code||e),1)}}
+else if("tadd" in D){const t=$("tt").value.trim();if(!t)return flash("請填任務名稱",1);tby=$("tby").value.trim();try{localStorage.setItem("zxTby",tby)}catch(e){}const now=new Date().toISOString();
+await wr(()=>db.collection("tasks").add({t,desc:$("tdesc").value.trim(),to:+$("tto").value,due:$("tdue").value,by:tby,st:"todo",closed:"",cat:now,upd:now}),"任務已新增")}
+else if(D.tst!==undefined){const [id,k]=D.tst.split(":");await wr(()=>db.doc("tasks/"+id).update({st:k,upd:new Date().toISOString()}),"任務狀態已更新")}
+else if(D.tclose!==undefined){await wr(()=>db.doc("tasks/"+D.tclose).update({closed:todayS(),upd:new Date().toISOString()}),"已確認結案")}
+else if(D.treopen!==undefined){await wr(()=>db.doc("tasks/"+D.treopen).update({closed:"",st:"done",upd:new Date().toISOString()}),"已取消結案")}
+else if(D.savetp!==undefined){const tp=[0,1,2,3,4,5].map(j=>document.querySelector(`[data-tpn="${j}"]`).value.trim());await wr(()=>db.doc("settings/main").set({...S.set,tp}),"任務成員已儲存")}
 else if(D.saveown!==undefined){const own={},e=[];document.querySelectorAll("[data-ro]").forEach(el=>own[el.dataset.ro]=el.value.trim());for(let j=0;j<7;j++)e.push(document.querySelector(`[data-re="${j}"]`).value.trim());
 await wr(()=>db.doc("settings/main").set({...S.set,own,emp:e}),"負責人已儲存，相關畫面已同步更新")}
 else if(D.chk!==undefined){await wr(()=>db.doc("anoms/"+D.chk).update({chkAt:new Date().toISOString(),upd:new Date().toISOString()}),"已完成主管查核")}
@@ -367,6 +387,7 @@ else if("addan" in D){if(!$("ad").value||!$("ax").value.trim())return flash("請
 await wr(()=>db.collection("anoms").add({d:$("ad").value,i,item:kb(i)[1],role:kb(i)[0],owner:$("ao").value,type:$("at").value.trim(),desc:$("ax").value.trim(),fix:$("af").value.trim(),due:$("au").value,done:"",cat:new Date().toISOString(),upd:new Date().toISOString()}))}
 else if(D.fin!==undefined){await wr(()=>db.doc("anoms/"+D.fin).update({done:todayS(),upd:new Date().toISOString()}),"已結案")}});
 $("view").addEventListener("change",async e=>{const T=e.target,D=T.dataset;
+if(D.tto){await wr(()=>db.doc("tasks/"+D.tto).update({to:+T.value,upd:new Date().toISOString()}),"已改指派");T.blur();return}
 if(D.stg){const [id,k]=D.stg.split(":");await wr(()=>db.doc("sw/"+id).update({[k]:T.checked?todayS():"",upd:new Date().toISOString()}));T.blur()}
 else if(D.sdt){const [id,k]=D.sdt.split(":");await wr(()=>db.doc("sw/"+id).update({[k]:T.value,upd:new Date().toISOString()}));T.blur()}
 else if(D.swnote){await wr(()=>db.doc("sw/"+D.swnote).update({note:T.value.trim(),upd:new Date().toISOString()}),"備註已儲存");T.blur()}
@@ -394,10 +415,11 @@ catch(e){msg=e.code==="too_short"?"密碼至少 6 個字":e.code==="timeout"||e.
 if(r){role=r;srvInit=false;try{localStorage.setItem("zxKey",pw)}catch(e){}flash(r==="admin"?"已登入主管模式":"已登入回報模式");await startData()}else{authKey=old;flash(msg,1);draw()}}}
 function logout(m){authKey="";role="";try{localStorage.removeItem("zxKey")}catch(e){}CACHE={};S.monthly=[];S.anoms=[];S.set={};afterRole();if(m)flash(m,1)}
 function admUI(){const a=$("adm");if(!a)return;a.innerHTML=role?`<span class="pill">${role==="admin"?"主管模式":"回報模式"}</span> <button id="lgout">登出</button>`:"";const bo=$("lgout");if(bo)bo.onclick=()=>logout()}
-function afterRole(){isAdm=role==="admin";canW=!!role;$("cut").disabled=!isAdm;$("today").disabled=!isAdm;$("ban").innerHTML=!role||isAdm?"":'<div class="ban">你是回報帳號：可填寫各項回報；負責人、年度標準、資料截止日、修正／查核／結案與刪除僅限主管。</div>';admUI();draw()}
+function afterRole(){isAdm=role==="admin";canW=!!role;$("cut").disabled=!isAdm;$("today").disabled=!isAdm;$("ban").innerHTML=!role||isAdm?"":'<div class="ban">你是回報帳號：可填寫各項回報；負責人、年度標準、任務成員、異常修正／查核／結案、任務結案與刪除僅限主管。</div>';admUI();draw()}
 async function startData(){afterRole();if(!(await pull())){if(role)flash("連線失敗，30 秒後重試",1)}else flash("已連線，資料約每 30 秒自動更新");
-if(!booted){booted=true;sub("monthly","monthly");sub("anoms","anoms");db.doc("settings/main").onSnapshot(s=>{S.set=s.exists?s.data():{};refreshRoles();if(document.activeElement!==$("cut"))$("cut").value=S.set.cut||"";sched()});
+if(!booted){booted=true;sub("monthly","monthly");sub("anoms","anoms");sub("tasks","tasks");db.doc("settings/main").onSnapshot(s=>{S.set=s.exists?s.data():{};refreshRoles();if(document.activeElement!==$("cut"))$("cut").value=S.set.cut||"";sched()});
 setInterval(()=>{if(!document.hidden&&role)pull()},30000);document.addEventListener("visibilitychange",()=>{if(!document.hidden&&role)pull()})}afterRole()}
+let lastDay=todayS();setInterval(()=>{const d=todayS();if(d!==lastDay){const wasCur=$("month").value===lastDay.slice(0,7);lastDay=d;if(wasCur){$("year").value=d.slice(0,4);fillMonths(d.slice(5,7))}dayDate=null;sched()}},60000);
 (async()=>{refreshRoles();
 if(!API||API.indexOf("__")===0){$("ban").innerHTML='<div class="ban bad">尚未設定資料庫網址。</div>';flash("未連線",1);return}
 db=mkDb();draw();
