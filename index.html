@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>忠孝分校 資教AI智慧管理儀表板</title>
 <style>
@@ -435,6 +436,9 @@ function afterRole(){isAdm=role==="admin";canW=!!role;$("cut").disabled=!isAdm;$
 async function startData(){afterRole();if(!(await pull())){if(role)flash("連線失敗，30 秒後重試",1)}else flash("已連線，資料約每 30 秒自動更新");
 if(!booted){booted=true;sub("monthly","monthly");sub("anoms","anoms");sub("tasks","tasks");sub("rme","rme");db.doc("settings/main").onSnapshot(s=>{S.set=s.exists?s.data():{};refreshRoles();if(document.activeElement!==$("cut"))$("cut").value=S.set.cut||"";sched()});
 setInterval(()=>{if(!document.hidden&&role)pull()},30000);document.addEventListener("visibilitychange",()=>{if(!document.hidden&&role)pull()})}afterRole()}
+const BUILD="2026-12-30b";
+async function chkVer(){try{const t=await fetch(location.pathname+"?nv="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const BUILD="([^"]+)"/);if(m&&m[1]!==BUILD){const a=document.activeElement,busy=a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)&&a.value;if(!busy)location.replace(location.pathname+"?v="+encodeURIComponent(m[1]));else $("ban").insertAdjacentHTML("afterbegin",'<div class="ban bad">網頁已更新，請完成目前填寫後重新整理頁面。</div>')}}catch(e){}}
+setTimeout(chkVer,3000);setInterval(chkVer,300000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)chkVer()});
 let lastDay=todayS();setInterval(()=>{const d=todayS();if(d!==lastDay){const wasCur=$("month").value===lastDay.slice(0,7);lastDay=d;if(wasCur){$("year").value=d.slice(0,4);fillMonths(d.slice(5,7))}dayDate=null;sched()}},60000);
 (async()=>{refreshRoles();
 if(!API||API.indexOf("__")===0){$("ban").innerHTML='<div class="ban bad">尚未設定資料庫網址。</div>';flash("未連線",1);return}
